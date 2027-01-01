@@ -7,7 +7,8 @@ export interface PwaStatus {
 }
 
 export function usePwaStatus(): PwaStatus {
-  const [offlineReady, setOfflineReady] = useState<boolean>(false);
+  const isNativeAndroid = import.meta.env.VITE_APP_TARGET === 'android';
+  const [offlineReady, setOfflineReady] = useState<boolean>(isNativeAndroid);
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
@@ -18,7 +19,14 @@ export function usePwaStatus(): PwaStatus {
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
-    // If a controller SW is already active from an earlier visit, mark offline-ready immediately
+    if (isNativeAndroid) {
+      setOfflineReady(true);
+      return () => {
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+      };
+    }
+
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
       setOfflineReady(true);
     }
@@ -45,7 +53,7 @@ export function usePwaStatus(): PwaStatus {
       window.removeEventListener('offline', onOffline);
       void updateSW;
     };
-  }, []);
+  }, [isNativeAndroid]);
 
   return { offlineReady, isOffline };
 }

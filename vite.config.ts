@@ -3,19 +3,28 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const isAndroid = process.env.VITE_APP_TARGET === 'android';
+
 export default defineConfig({
-  base: '/ds-lab-408/',
+  base: isAndroid ? './' : '/ds-lab-408/',
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
+      disable: isAndroid,
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'],
+      includeAssets: [
+        'icons/icon.svg',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/icon-maskable-512.png',
+      ],
       manifest: {
         id: '/ds-lab-408/',
         name: 'DS-Lab 408 · C 语言数据结构交互式可视化实验室',
         short_name: 'DS-Lab 408',
-        description: '面向中国计算机考研 408 的 C 语言数据结构与算法离线可视化实验室，覆盖单链表、二叉树、AVL、栈与表达式、KMP、图论、经典排序、B 树与哈希表。',
+        description:
+          '面向中国计算机考研 408 的 C 语言数据结构与算法离线可视化实验室，覆盖单链表、二叉树、AVL、栈与表达式、KMP、图论、经典排序、B 树与哈希表。',
         lang: 'zh-CN',
         start_url: '/ds-lab-408/',
         scope: '/ds-lab-408/',
