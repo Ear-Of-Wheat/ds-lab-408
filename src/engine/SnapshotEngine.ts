@@ -67,8 +67,27 @@ export function freezeSnapshot(input: SnapshotInput, index: number): Snapshot {
           options: Object.freeze([...input.quiz.options]),
         })
       : undefined,
+    graphState: input.graphState ? deepFreeze(input.graphState) : undefined,
+    kmpState: input.kmpState ? deepFreeze(input.kmpState) : undefined,
+    sortingState: input.sortingState ? deepFreeze(input.sortingState) : undefined,
+    stackExprState: input.stackExprState ? deepFreeze(input.stackExprState) : undefined,
   };
   return Object.freeze(snapshot);
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const cloned = value.map((item) => deepFreeze(item));
+    return Object.freeze(cloned) as unknown as T;
+  }
+  const clonedObj: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    clonedObj[k] = deepFreeze(v);
+  }
+  return Object.freeze(clonedObj) as T;
 }
 
 export type SnapshotListener = (snapshot: Snapshot, index: number, total: number) => void;

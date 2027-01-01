@@ -31,6 +31,8 @@ const C_KEYWORDS = new Set([
 
 const C_TYPES = new Set([
   'int',
+  'double',
+  'char',
   'bool',
   'void',
   'LinkList',
@@ -39,7 +41,12 @@ const C_TYPES = new Set([
   'BiTNode',
   'AVLTree',
   'AVLNode',
+  'SqStack',
+  'SString',
+  'MGraph',
+  'Token',
   'ElemType',
+  'INF',
   'NULL',
   'true',
   'false',

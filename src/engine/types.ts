@@ -1,4 +1,11 @@
-export type DataStructureType = 'linked-list' | 'binary-tree' | 'avl-tree' | 'graph';
+export type DataStructureType =
+  | 'linked-list'
+  | 'binary-tree'
+  | 'avl-tree'
+  | 'stack-expr'
+  | 'kmp'
+  | 'graph'
+  | 'sorting';
 
 export type NodeVisualStatus =
   | 'normal'
@@ -99,11 +106,140 @@ export interface UnbalancedSubtreeHighlight {
 
 export interface SnapshotQuiz {
   readonly id: string;
-  readonly kind: 'avl-rotation' | 'bt-next-output';
+  readonly kind: 'avl-rotation' | 'bt-next-output' | 'graph-next-vertex';
   readonly prompt: string;
   readonly options: readonly string[];
   readonly correctAnswer: string;
   readonly explanation: string;
+}
+
+/* ========================= Stage 3 & 4 Domain States ========================= */
+
+export type GraphAlgorithm = 'dijkstra' | 'prim';
+
+export interface GraphVertexSnapshot {
+  readonly id: string;
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+  readonly status: 'unvisited' | 'candidate' | 'current' | 'settled';
+}
+
+export interface GraphEdgeSnapshot {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly weight: number;
+  readonly status: 'normal' | 'checking' | 'relaxed' | 'tree';
+}
+
+export interface GraphTableEntry {
+  readonly vertexId: string;
+  readonly label: string;
+  readonly settled: boolean;
+  readonly distOrCost: number | null; // null represents ∞
+  readonly prevDistOrCost?: number | null; // non-undefined when updated this step
+  readonly parentOrPath: string | null; // null represents -1 / none
+  readonly prevParentOrPath?: string | null;
+  readonly isCurrent?: boolean;
+  readonly justUpdated?: boolean;
+}
+
+export interface GraphSnapshotState {
+  readonly algorithm: GraphAlgorithm;
+  readonly directed: boolean;
+  readonly startId: string;
+  readonly vertices: readonly GraphVertexSnapshot[];
+  readonly edges: readonly GraphEdgeSnapshot[];
+  readonly table: readonly GraphTableEntry[];
+  readonly mstTotalWeight?: number;
+  readonly mstEdgeCount?: number;
+  readonly round: number;
+}
+
+export type KmpPhase = 'next' | 'match';
+
+export interface KmpSnapshotState {
+  readonly phase: KmpPhase;
+  readonly useNextVal: boolean;
+  readonly text: string;
+  readonly pattern: string;
+  /** 1-indexed arrays: index 0 unused (null), indices 1..m hold values */
+  readonly next: readonly (number | null)[];
+  readonly nextval: readonly (number | null)[];
+  /** 1-indexed positions j where T[j] == T[next[j]] triggered nextval optimization */
+  readonly optimizedIndices: readonly number[];
+  /** 1-indexed pointers */
+  readonly i: number;
+  readonly j: number;
+  /** Visual horizontal shift of pattern (0-based char offset under S) */
+  readonly patternShift: number;
+  readonly compareResult: 'match' | 'mismatch' | 'none';
+  readonly jumpArc?: Readonly<{ fromJ: number; toJ: number; label: string }>;
+  readonly matchedStartIndices: readonly number[];
+  readonly activeNextIndex?: number;
+  readonly alternativeComparisons?: number;
+}
+
+export type SortingAlgorithm = 'quick' | 'heap' | 'merge' | 'shell';
+
+export interface SortingItem {
+  readonly id: string;
+  readonly value: number;
+  readonly status:
+    | 'normal'
+    | 'comparing'
+    | 'swapping'
+    | 'pivot'
+    | 'sorted'
+    | 'group'
+    | 'heap-active';
+}
+
+export interface SortingSnapshotState {
+  readonly algorithm: SortingAlgorithm;
+  readonly items: readonly SortingItem[];
+  readonly pointers: Readonly<Record<string, number>>;
+  readonly pivotSlot?: Readonly<{ value: number; holeIndex: number }>;
+  readonly auxArray?: readonly (number | null)[];
+  readonly auxActiveIndex?: number;
+  readonly gap?: number;
+  readonly groupIndices?: readonly number[];
+  readonly heapSize?: number;
+  readonly activeRange?: readonly [number, number];
+  readonly sortedIndices: readonly number[];
+  readonly movesCount: number;
+  readonly complexity: Readonly<{
+    timeAvg: string;
+    timeWorst: string;
+    space: string;
+    stable: boolean;
+  }>;
+}
+
+export type StackExprMode = 'infix-to-postfix' | 'eval-postfix';
+
+export interface StackExprItem {
+  readonly id: string;
+  readonly label: string;
+  readonly role?: 'operator' | 'paren' | 'operand';
+  readonly highlight?: boolean;
+}
+
+export interface StackExprSnapshotState {
+  readonly mode: StackExprMode;
+  readonly tokens: readonly string[];
+  readonly scanIndex: number;
+  readonly stack: readonly StackExprItem[];
+  readonly outputTokens: readonly string[];
+  readonly compareNote?: string;
+  readonly activeCalc?: Readonly<{
+    left: string;
+    op: string;
+    right: string;
+    result: string;
+  }>;
+  readonly finalResult?: string;
 }
 
 export interface Snapshot {
@@ -126,6 +262,11 @@ export interface Snapshot {
   readonly unbalancedSubtree?: Readonly<UnbalancedSubtreeHighlight>;
   /** 408 "先猜后看" interactive quiz checkpoint */
   readonly quiz?: Readonly<SnapshotQuiz>;
+  /** Stage 3 & 4 domain-specific immutable states */
+  readonly graphState?: Readonly<GraphSnapshotState>;
+  readonly kmpState?: Readonly<KmpSnapshotState>;
+  readonly sortingState?: Readonly<SortingSnapshotState>;
+  readonly stackExprState?: Readonly<StackExprSnapshotState>;
 }
 
 export type SnapshotInput = Omit<Snapshot, 'index'>;

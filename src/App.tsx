@@ -16,23 +16,65 @@ import {
   type TraversalImpl,
 } from './algorithms/binaryTree';
 import {
+  generateGraphSnapshots,
+  getGraphPreset,
+  getGraphTemplate,
+  GRAPH_PRESETS,
+  MGRAPH_STRUCT_DEFINITION,
+} from './algorithms/graph';
+import {
+  generateKmpSnapshots,
+  getKmpTemplate,
+  KMP_PRESETS,
+  SSTRING_STRUCT_DEFINITION,
+  type KmpPreset,
+} from './algorithms/kmp';
+import {
   C_STRUCT_DEFINITION,
   generateLinkedListSnapshots,
   getLinkedListTemplate,
   type LinkedListOperation,
 } from './algorithms/linkedList';
 import {
+  generateSortingSnapshots,
+  getSortingTemplate,
+  SORT_ARRAY_STRUCT_DEFINITION,
+  SORTING_PRESETS,
+} from './algorithms/sorting';
+import {
+  generateStackExprSnapshots,
+  getStackExprTemplate,
+  SQSTACK_STRUCT_DEFINITION,
+  STACK_EXPR_PRESETS,
+  tokenizeInfixExpression,
+  type StackExprPreset,
+} from './algorithms/stackExpr';
+import {
   AvlTreeControls,
   BinaryTreeControls,
   CodePanel,
   ControlStrip,
+  GraphCanvas,
+  GraphControls,
   HeaderBar,
+  KmpCanvas,
+  KmpControls,
   LinkedListCanvas,
+  SortingCanvas,
+  SortingControls,
+  StackExprCanvas,
+  StackExprControls,
   TimelineBar,
   TreeCanvas,
   type LabModule,
 } from './components';
-import { SnapshotEngine } from './engine';
+import {
+  SnapshotEngine,
+  type GraphAlgorithm,
+  type KmpPhase,
+  type SortingAlgorithm,
+  type StackExprMode,
+} from './engine';
 import {
   applyThemeToDocument,
   DEFAULT_THEME,
@@ -52,7 +94,7 @@ export function App() {
   const [codePanelOpen, setCodePanelOpen] = useState<boolean>(true);
   const [activeModule, setActiveModule] = useState<LabModule>('linked-list');
 
-  // --- Module 0 (Stage 1): Linked List state ---
+  // --- Module 1: Linked List ---
   const [llOperation, setLlOperation] = useState<LinkedListOperation>('insertByPos');
   const [withHeadNode, setWithHeadNode] = useState<boolean>(true);
   const [llInitialValues, setLlInitialValues] = useState<number[]>([10, 20, 30, 40]);
@@ -60,14 +102,14 @@ export function App() {
   const [llValue, setLlValue] = useState<number>(25);
   const [llWrongOrder, setLlWrongOrder] = useState<boolean>(false);
 
-  // --- Module 1 (Stage 2): Binary Tree Traversal state ---
+  // --- Module 2: Binary Tree Traversal ---
   const [btTraversal, setBtTraversal] = useState<BinaryTreeTraversal>('inorder');
   const [btImpl, setBtImpl] = useState<TraversalImpl>('iterative');
   const [btLevelOrderInput, setBtLevelOrderInput] = useState<(number | null)[]>(
     () => [...BINARY_TREE_PRESETS[0].values],
   );
 
-  // --- Module 2 (Stage 2): AVL Balanced Tree state ---
+  // --- Module 3: AVL Balanced Tree ---
   const [avlMode, setAvlMode] = useState<AvlOperationMode>('build');
   const [avlSequence, setAvlSequence] = useState<number[]>(() => [...AVL_PRESETS[2].sequence]);
   const [avlBaseSequence, setAvlBaseSequence] = useState<number[]>(() => [...AVL_PRESETS[2].sequence]);
@@ -75,75 +117,153 @@ export function App() {
   const [activeAvlPreset, setActiveAvlPreset] = useState<string | null>(AVL_PRESETS[2].id);
   const [avlRunCounter, setAvlRunCounter] = useState<number>(0);
 
-  // --- Shared 408 "先猜后看" Quiz Mode state (Binary Tree & AVL) ---
+  // --- Module 4: Stack & Expression Evaluation ---
+  const [exprMode, setExprMode] = useState<StackExprMode>('infix-to-postfix');
+  const [exprText, setExprText] = useState<string>(STACK_EXPR_PRESETS[1].expression);
+
+  // --- Module 5: KMP Pattern Matching ---
+  const [kmpPhase, setKmpPhase] = useState<KmpPhase>('next');
+  const [kmpText, setKmpText] = useState<string>(KMP_PRESETS[0].text);
+  const [kmpPattern, setKmpPattern] = useState<string>(KMP_PRESETS[0].pattern);
+  const [kmpUseNextVal, setKmpUseNextVal] = useState<boolean>(true);
+
+  // --- Module 6: Graph Algorithms (Dijkstra & Prim) ---
+  const [graphAlg, setGraphAlg] = useState<GraphAlgorithm>('dijkstra');
+  const [graphPresetId, setGraphPresetId] = useState<string>(GRAPH_PRESETS[0].id);
+  const [graphStartId, setGraphStartId] = useState<string>('V0');
+
+  // --- Module 7: Classic Sorting ---
+  const [sortAlg, setSortAlg] = useState<SortingAlgorithm>('quick');
+  const [sortValues, setSortValues] = useState<number[]>(() => [...SORTING_PRESETS[0].values]);
+
+  // --- Shared 408 "先猜后看" Quiz Mode (Binary Tree, AVL, Graph) ---
   const [quizMode, setQuizMode] = useState<boolean>(true);
   const [answeredQuizzes, setAnsweredQuizzes] = useState<Record<string, string>>({});
   const [dismissedQuizzes, setDismissedQuizzes] = useState<Record<string, boolean>>({});
   const resumeAfterQuizRef = useRef<boolean>(false);
   const autoContinueTimerRef = useRef<number | null>(null);
 
-  // --- Unified Playback & Code<->Canvas Linkage state ---
+  // --- Unified Playback & Code <-> Canvas Linkage ---
   const [frameIndex, setFrameIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<number>(1);
   const [hoveredPointer, setHoveredPointer] = useState<string | null>(null);
   const [pinnedPointer, setPinnedPointer] = useState<string | null>(null);
+  const autoPlayNextEngineRef = useRef<boolean>(false);
 
   useEffect(() => {
     applyThemeToDocument(theme);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
-      // Ignore storage restrictions
+      // Ignore storage errors
     }
   }, [theme]);
 
-  // Build universal SnapshotEngine + C template for whichever module is active
+  // Master SnapshotEngine & C Template switch across all 7 modules
   const { engine, template, structLabel, structLines } = useMemo(() => {
-    if (activeModule === 'linked-list') {
-      const effectiveWrong = llOperation === 'insertByPos' ? llWrongOrder : false;
-      const frames = generateLinkedListSnapshots({
-        operation: llOperation,
-        withHeadNode,
-        initialValues: llInitialValues,
-        position: llPosition,
-        value: llValue,
-        wrongOrder: effectiveWrong,
-      });
-      return {
-        engine: new SnapshotEngine(frames),
-        template: getLinkedListTemplate(llOperation, withHeadNode, effectiveWrong),
-        structLabel: 'LNode 定义',
-        structLines: C_STRUCT_DEFINITION,
-      };
-    }
+    switch (activeModule) {
+      case 'linked-list': {
+        const effectiveWrong = llOperation === 'insertByPos' ? llWrongOrder : false;
+        const frames = generateLinkedListSnapshots({
+          operation: llOperation,
+          withHeadNode,
+          initialValues: llInitialValues,
+          position: llPosition,
+          value: llValue,
+          wrongOrder: effectiveWrong,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getLinkedListTemplate(llOperation, withHeadNode, effectiveWrong),
+          structLabel: 'LNode 定义',
+          structLines: C_STRUCT_DEFINITION,
+        };
+      }
 
-    if (activeModule === 'binary-tree') {
-      const frames = generateBinaryTreeSnapshots({
-        traversal: btTraversal,
-        impl: btImpl,
-        levelOrderInput: btLevelOrderInput,
-      });
-      return {
-        engine: new SnapshotEngine(frames),
-        template: getBinaryTreeTemplate(btTraversal, btImpl),
-        structLabel: 'BiTNode 定义',
-        structLines: BITNODE_STRUCT_DEFINITION,
-      };
-    }
+      case 'binary-tree': {
+        const frames = generateBinaryTreeSnapshots({
+          traversal: btTraversal,
+          impl: btImpl,
+          levelOrderInput: btLevelOrderInput,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getBinaryTreeTemplate(btTraversal, btImpl),
+          structLabel: 'BiTNode 定义',
+          structLines: BITNODE_STRUCT_DEFINITION,
+        };
+      }
 
-    // AVL Tree
-    const frames = generateAvlSnapshots({
-      mode: avlMode,
-      sequence: avlMode === 'build' ? avlSequence : avlBaseSequence,
-      targetValue: avlTargetValue,
-    });
-    return {
-      engine: new SnapshotEngine(frames),
-      template: getAvlTemplate(avlMode),
-      structLabel: 'AVLNode 定义',
-      structLines: AVLNODE_STRUCT_DEFINITION,
-    };
+      case 'avl-tree': {
+        const frames = generateAvlSnapshots({
+          mode: avlMode,
+          sequence: avlMode === 'build' ? avlSequence : avlBaseSequence,
+          targetValue: avlTargetValue,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getAvlTemplate(avlMode),
+          structLabel: 'AVLNode 定义',
+          structLines: AVLNODE_STRUCT_DEFINITION,
+        };
+      }
+
+      case 'stack-expr': {
+        const frames = generateStackExprSnapshots({
+          mode: exprMode,
+          expression: exprText,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getStackExprTemplate(exprMode),
+          structLabel: 'SqStack 定义',
+          structLines: SQSTACK_STRUCT_DEFINITION,
+        };
+      }
+
+      case 'kmp': {
+        const frames = generateKmpSnapshots({
+          phase: kmpPhase,
+          text: kmpText,
+          pattern: kmpPattern,
+          useNextVal: kmpUseNextVal,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getKmpTemplate(kmpPhase, kmpUseNextVal),
+          structLabel: 'SString 定义',
+          structLines: SSTRING_STRUCT_DEFINITION,
+        };
+      }
+
+      case 'graph': {
+        const frames = generateGraphSnapshots({
+          algorithm: graphAlg,
+          presetId: graphPresetId,
+          startId: graphStartId,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getGraphTemplate(graphAlg),
+          structLabel: 'MGraph 定义',
+          structLines: MGRAPH_STRUCT_DEFINITION,
+        };
+      }
+
+      case 'sorting': {
+        const frames = generateSortingSnapshots({
+          algorithm: sortAlg,
+          values: sortValues,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getSortingTemplate(sortAlg),
+          structLabel: '数组约定',
+          structLines: SORT_ARRAY_STRUCT_DEFINITION,
+        };
+      }
+    }
   }, [
     activeModule,
     llOperation,
@@ -160,9 +280,19 @@ export function App() {
     avlBaseSequence,
     avlTargetValue,
     avlRunCounter,
+    exprMode,
+    exprText,
+    kmpPhase,
+    kmpText,
+    kmpPattern,
+    kmpUseNextVal,
+    graphAlg,
+    graphPresetId,
+    graphStartId,
+    sortAlg,
+    sortValues,
   ]);
 
-  // Clear pending quiz timers on unmount
   useEffect(() => {
     return () => {
       if (autoContinueTimerRef.current !== null) {
@@ -171,9 +301,6 @@ export function App() {
     };
   }, []);
 
-  const autoPlayNextEngineRef = useRef<boolean>(false);
-
-  // Reset playback and quiz progress whenever engine regenerates
   useEffect(() => {
     engine.reset();
     setFrameIndex(0);
@@ -193,7 +320,6 @@ export function App() {
     }
   }, [engine]);
 
-  // Subscribe to engine index changes
   useEffect(() => {
     return engine.subscribe((_snap, idx) => {
       setFrameIndex(idx);
@@ -204,8 +330,12 @@ export function App() {
   const safeIndex = Math.min(frameIndex, totalFrames - 1);
   const currentSnapshot = engine.getAt(safeIndex) ?? engine.getCurrent();
 
-  // Quiz checkpoint logic: pause automatically when hitting an unanswered quiz frame
-  const currentQuiz = activeModule !== 'linked-list' ? currentSnapshot.quiz : undefined;
+  // Quiz Checkpoint controller (active for Binary Tree, AVL Tree, Graph)
+  const moduleSupportsQuiz =
+    activeModule === 'binary-tree' ||
+    activeModule === 'avl-tree' ||
+    activeModule === 'graph';
+  const currentQuiz = moduleSupportsQuiz ? currentSnapshot.quiz : undefined;
   const activeQuizSelected = currentQuiz ? (answeredQuizzes[currentQuiz.id] ?? null) : null;
   const isQuizDismissed = currentQuiz ? Boolean(dismissedQuizzes[currentQuiz.id]) : false;
   const showQuizCard = Boolean(quizMode && currentQuiz && !isQuizDismissed);
@@ -242,7 +372,6 @@ export function App() {
       if (autoContinueTimerRef.current !== null) {
         window.clearTimeout(autoContinueTimerRef.current);
       }
-      // Give learner a crisp 1.8s window to read the 408 explanation, then smoothly continue
       autoContinueTimerRef.current = window.setTimeout(() => {
         setDismissedQuizzes((prev) => ({ ...prev, [currentQuiz.id]: true }));
         if (engine.canStepForward()) {
@@ -257,7 +386,7 @@ export function App() {
     [currentQuiz, engine],
   );
 
-  // Unified playback actions
+  // Unified transport actions
   const handleStepForward = useCallback(() => {
     setIsPlaying(false);
     engine.stepForward();
@@ -285,9 +414,7 @@ export function App() {
   }, [engine]);
 
   const handleTogglePlay = useCallback(() => {
-    if (isWaitingForQuizAnswer) {
-      return;
-    }
+    if (isWaitingForQuizAnswer) return;
     setIsPlaying((prev) => {
       if (!prev && engine.isAtEnd()) {
         setAnsweredQuizzes({});
@@ -307,14 +434,13 @@ export function App() {
     setIsPlaying(true);
   }, [engine]);
 
-  // Auto-advance timer
   useEffect(() => {
     if (!isPlaying || isWaitingForQuizAnswer) return;
     if (engine.isAtEnd()) {
       setIsPlaying(false);
       return;
     }
-    const intervalMs = Math.round(1050 / speed);
+    const intervalMs = Math.round(1000 / speed);
     const timer = window.setInterval(() => {
       if (engine.canStepForward()) {
         engine.stepForward();
@@ -325,7 +451,7 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [isPlaying, isWaitingForQuizAnswer, speed, engine]);
 
-  // Desktop keyboard shortcuts across ALL modules: Space, ArrowLeft, ArrowRight, R
+  // Unified desktop keyboard shortcuts across ALL 7 modules
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -338,7 +464,6 @@ export function App() {
       ) {
         return;
       }
-
       if (e.code === 'Space') {
         e.preventDefault();
         handleTogglePlay();
@@ -353,12 +478,11 @@ export function App() {
         handleReset();
       }
     };
-
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleTogglePlay, handleStepForward, handleStepBack, handleReset]);
 
-  // AVL interactive handlers
+  // Module-specific handlers
   const handleSelectAvlPreset = useCallback((preset: AvlPreset) => {
     setActiveAvlPreset(preset.id);
     setAvlMode('build');
@@ -397,6 +521,28 @@ export function App() {
     autoPlayNextEngineRef.current = true;
   }, [avlSequence, avlTargetValue]);
 
+  const handleSelectExprPreset = useCallback((preset: StackExprPreset) => {
+    setExprText(preset.expression);
+    if (!preset.isNumeric && exprMode === 'eval-postfix') {
+      setExprMode('infix-to-postfix');
+    }
+  }, [exprMode]);
+
+  const handleSelectKmpPreset = useCallback((preset: KmpPreset) => {
+    setKmpText(preset.text);
+    setKmpPattern(preset.pattern);
+  }, []);
+
+  const handleChangeGraphPreset = useCallback((pid: string) => {
+    setGraphPresetId(pid);
+    const preset = getGraphPreset(pid);
+    if (!preset.vertices.some((v) => v.id === graphStartId)) {
+      setGraphStartId(preset.vertices[0].id);
+    }
+  }, [graphStartId]);
+
+  const exprTokenCheck = useMemo(() => tokenizeInfixExpression(exprText), [exprText]);
+
   const activePointersSet = useMemo(
     () => new Set(currentSnapshot.pointers.map((p) => p.name)),
     [currentSnapshot.pointers],
@@ -417,23 +563,23 @@ export function App() {
       className="flex h-full w-full flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
-      {/* Top Module Navigation, Head-Node Toggle & Dual Theme Switcher */}
+      {/* 7-Module Global Navigation Bar */}
       <HeaderBar
         activeModule={activeModule}
         onSelectModule={setActiveModule}
-        withHeadNode={withHeadNode}
-        onToggleHeadNode={setWithHeadNode}
         theme={theme}
         onToggleTheme={handleToggleTheme}
         codePanelOpen={codePanelOpen}
         onToggleCodePanel={() => setCodePanelOpen((v) => !v)}
       />
 
-      {/* Module-Specific Parameter & Operation Control Strip */}
+      {/* Module-Specific Control Strips */}
       {activeModule === 'linked-list' && (
         <ControlStrip
           operation={llOperation}
           onSelectOperation={setLlOperation}
+          withHeadNode={withHeadNode}
+          onToggleHeadNode={setWithHeadNode}
           initialValues={llInitialValues}
           position={llPosition}
           value={llValue}
@@ -476,13 +622,63 @@ export function App() {
         />
       )}
 
+      {activeModule === 'stack-expr' && (
+        <StackExprControls
+          mode={exprMode}
+          expression={exprText}
+          onChangeMode={setExprMode}
+          onChangeExpression={setExprText}
+          onSelectPreset={handleSelectExprPreset}
+          onRunFromStart={handleRunFromStart}
+        />
+      )}
+
+      {activeModule === 'kmp' && (
+        <KmpControls
+          phase={kmpPhase}
+          text={kmpText}
+          pattern={kmpPattern}
+          useNextVal={kmpUseNextVal}
+          onChangePhase={setKmpPhase}
+          onChangeText={setKmpText}
+          onChangePattern={setKmpPattern}
+          onToggleNextVal={setKmpUseNextVal}
+          onSelectPreset={handleSelectKmpPreset}
+          onRunFromStart={handleRunFromStart}
+        />
+      )}
+
+      {activeModule === 'graph' && (
+        <GraphControls
+          algorithm={graphAlg}
+          presetId={graphPresetId}
+          startId={graphStartId}
+          quizMode={quizMode}
+          onChangeAlgorithm={setGraphAlg}
+          onChangePreset={handleChangeGraphPreset}
+          onChangeStartId={setGraphStartId}
+          onToggleQuizMode={setQuizMode}
+          onRunFromStart={handleRunFromStart}
+        />
+      )}
+
+      {activeModule === 'sorting' && (
+        <SortingControls
+          algorithm={sortAlg}
+          values={sortValues}
+          onChangeAlgorithm={setSortAlg}
+          onChangeValues={setSortValues}
+          onRunFromStart={handleRunFromStart}
+        />
+      )}
+
       {/* Main Split Laboratory Workspace */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Collapsible Left C Code & Variable Watch Panel */}
         <div
           className={
             codePanelOpen
-              ? 'h-full w-[360px] shrink-0 overflow-hidden md:w-[400px] xl:w-[445px]'
+              ? 'h-full w-[350px] shrink-0 overflow-hidden md:w-[390px] xl:w-[440px]'
               : 'hidden'
           }
         >
@@ -500,18 +696,20 @@ export function App() {
           />
         </div>
 
-        {/* Right Interactive SVG Visualization Stage + Floating Timeline */}
+        {/* Right Interactive Visualization Canvas + Unified Floating Timeline */}
         <section
-          aria-label="数据结构交互式可视化画布"
+          aria-label="数据结构与算法交互式可视化画布"
           className="relative flex min-w-0 flex-1 flex-col overflow-hidden"
         >
-          {activeModule === 'linked-list' ? (
+          {activeModule === 'linked-list' && (
             <LinkedListCanvas
               snapshot={currentSnapshot}
               highlightedPointer={effectiveHighlightedPointer}
               onSelectPointer={setPinnedPointer}
             />
-          ) : (
+          )}
+
+          {(activeModule === 'binary-tree' || activeModule === 'avl-tree') && (
             <TreeCanvas
               snapshot={currentSnapshot}
               highlightedPointer={effectiveHighlightedPointer}
@@ -522,6 +720,33 @@ export function App() {
               onContinueAfterQuiz={handleContinueAfterQuiz}
             />
           )}
+
+          {activeModule === 'stack-expr' && (
+            <StackExprCanvas
+              snapshot={currentSnapshot}
+              isNumericExpression={exprTokenCheck.isNumeric && !exprTokenCheck.error}
+              onSwitchToEval={() => {
+                setExprMode('eval-postfix');
+                autoPlayNextEngineRef.current = true;
+              }}
+            />
+          )}
+
+          {activeModule === 'kmp' && <KmpCanvas snapshot={currentSnapshot} />}
+
+          {activeModule === 'graph' && (
+            <GraphCanvas
+              snapshot={currentSnapshot}
+              presetId={graphPresetId}
+              quizMode={quizMode}
+              activeQuizSelected={activeQuizSelected}
+              showQuizCard={showQuizCard}
+              onSelectQuizOption={handleSelectQuizOption}
+              onContinueAfterQuiz={handleContinueAfterQuiz}
+            />
+          )}
+
+          {activeModule === 'sorting' && <SortingCanvas snapshot={currentSnapshot} />}
 
           <TimelineBar
             currentIndex={safeIndex}

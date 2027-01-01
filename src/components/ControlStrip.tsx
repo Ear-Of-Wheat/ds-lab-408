@@ -8,6 +8,8 @@ import {
 interface ControlStripProps {
   operation: LinkedListOperation;
   onSelectOperation: (op: LinkedListOperation) => void;
+  withHeadNode: boolean;
+  onToggleHeadNode: (withHead: boolean) => void;
   initialValues: number[];
   position: number;
   value: number;
@@ -52,6 +54,8 @@ export function parseNumberArray(raw: string): { values: number[]; error: string
 export function ControlStrip({
   operation,
   onSelectOperation,
+  withHeadNode,
+  onToggleHeadNode,
   initialValues,
   position,
   value,
@@ -111,7 +115,7 @@ export function ControlStrip({
                 id={`tab-op-${item.id}`}
                 type="button"
                 onClick={() => onSelectOperation(item.id)}
-                className="min-h-[44px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[44px] whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition-colors cursor-pointer xl:px-2.5"
                 style={{
                   backgroundColor: active ? 'var(--accent-pointer)' : 'transparent',
                   color: active ? 'var(--text-on-accent)' : 'var(--text-secondary)',
@@ -121,6 +125,48 @@ export function ControlStrip({
               </button>
             );
           })}
+        </div>
+
+        {/* With / Without Head Node Toggle */}
+        <div
+          role="group"
+          aria-label="头结点模式切换"
+          className="flex items-center rounded-xl border p-0.5"
+          style={{
+            backgroundColor: 'var(--bg-input)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <button
+            id="btn-mode-with-head"
+            type="button"
+            onClick={() => onToggleHeadNode(true)}
+            className="min-h-[44px] whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition-colors cursor-pointer"
+            style={{
+              backgroundColor: withHeadNode ? 'var(--accent-pointer-soft)' : 'transparent',
+              color: withHeadNode ? 'var(--accent-pointer)' : 'var(--text-secondary)',
+              border: withHeadNode
+                ? '1px solid var(--accent-pointer)'
+                : '1px solid transparent',
+            }}
+          >
+            带头结点
+          </button>
+          <button
+            id="btn-mode-without-head"
+            type="button"
+            onClick={() => onToggleHeadNode(false)}
+            className="min-h-[44px] whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition-colors cursor-pointer"
+            style={{
+              backgroundColor: !withHeadNode ? 'var(--accent-pointer-soft)' : 'transparent',
+              color: !withHeadNode ? 'var(--accent-pointer)' : 'var(--text-secondary)',
+              border: !withHeadNode
+                ? '1px solid var(--accent-pointer)'
+                : '1px solid transparent',
+            }}
+          >
+            无头结点
+          </button>
         </div>
 
         {/* Initial Array Input */}

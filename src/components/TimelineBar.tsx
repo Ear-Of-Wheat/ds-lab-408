@@ -85,10 +85,10 @@ export function TimelineBar({
       {/* Floating Timeline Control Dock */}
       <div
         id="timeline-controls"
-        className="floating-glass pointer-events-auto flex w-full max-w-4xl flex-wrap items-center gap-2 rounded-2xl px-3 py-2 sm:flex-nowrap sm:gap-3"
+        className="floating-glass pointer-events-auto flex w-full max-w-4xl flex-wrap items-center gap-1.5 rounded-2xl px-2.5 py-2 sm:flex-nowrap sm:gap-2"
       >
         {/* Transport buttons (all >= 44x44px for tablet touch) */}
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             id="btn-reset"
             type="button"
@@ -157,7 +157,7 @@ export function TimelineBar({
         </div>
 
         {/* Draggable Scrubber */}
-        <div className="flex min-w-[140px] flex-1 items-center gap-3 px-1">
+        <div className="flex min-w-[72px] flex-1 items-center gap-2 px-1">
           <input
             id="timeline-scrubber"
             type="range"
@@ -172,7 +172,7 @@ export function TimelineBar({
             className="font-mono-code shrink-0 text-xs font-semibold tabular-nums"
             style={{ color: 'var(--text-secondary)' }}
           >
-            {currentIndex + 1} / {total}
+            {currentIndex + 1}/{total}
           </span>
         </div>
 
@@ -180,7 +180,7 @@ export function TimelineBar({
         <div
           role="group"
           aria-label="播放倍速选择"
-          className="flex items-center rounded-xl border p-0.5"
+          className="flex shrink-0 items-center rounded-xl border p-0.5"
           style={{
             backgroundColor: 'var(--bg-input)',
             borderColor: 'var(--border-subtle)',
@@ -193,7 +193,7 @@ export function TimelineBar({
                 key={opt}
                 type="button"
                 onClick={() => onChangeSpeed(opt)}
-                className="font-mono-code flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors cursor-pointer"
+                className="font-mono-code flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-1 text-xs font-semibold transition-colors cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
                   color: active ? 'var(--accent-pointer)' : 'var(--text-muted)',
