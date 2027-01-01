@@ -71,6 +71,8 @@ export function freezeSnapshot(input: SnapshotInput, index: number): Snapshot {
     kmpState: input.kmpState ? deepFreeze(input.kmpState) : undefined,
     sortingState: input.sortingState ? deepFreeze(input.sortingState) : undefined,
     stackExprState: input.stackExprState ? deepFreeze(input.stackExprState) : undefined,
+    bTreeState: input.bTreeState ? deepFreeze(input.bTreeState) : undefined,
+    hashTableState: input.hashTableState ? deepFreeze(input.hashTableState) : undefined,
   };
   return Object.freeze(snapshot);
 }

@@ -16,12 +16,28 @@ import {
   type TraversalImpl,
 } from './algorithms/binaryTree';
 import {
+  BTREE_PRESETS,
+  generateBTreeSnapshots,
+  getBTreeStructDefinition,
+  getBTreeTemplate,
+  type BTreeOperationMode,
+  type BTreePreset,
+} from './algorithms/bTree';
+import {
   generateGraphSnapshots,
   getGraphPreset,
   getGraphTemplate,
   GRAPH_PRESETS,
   MGRAPH_STRUCT_DEFINITION,
 } from './algorithms/graph';
+import {
+  generateHashTableSnapshots,
+  getHashStructDefinition,
+  getHashTemplate,
+  HASH_TABLE_PRESETS,
+  type HashTableAction,
+  type HashTablePreset,
+} from './algorithms/hashTable';
 import {
   generateKmpSnapshots,
   getKmpTemplate,
@@ -52,10 +68,14 @@ import {
 import {
   AvlTreeControls,
   BinaryTreeControls,
+  BTreeCanvas,
+  BTreeControls,
   CodePanel,
   ControlStrip,
   GraphCanvas,
   GraphControls,
+  HashTableCanvas,
+  HashTableControls,
   HeaderBar,
   KmpCanvas,
   KmpControls,
@@ -70,11 +90,14 @@ import {
 } from './components';
 import {
   SnapshotEngine,
+  type BTreeOrder,
   type GraphAlgorithm,
+  type HashCollisionMode,
   type KmpPhase,
   type SortingAlgorithm,
   type StackExprMode,
 } from './engine';
+import { usePwaStatus } from './pwa/usePwaStatus';
 import {
   applyThemeToDocument,
   DEFAULT_THEME,
@@ -90,6 +113,7 @@ function loadInitialTheme(): ThemeId {
 }
 
 export function App() {
+  const { offlineReady, isOffline } = usePwaStatus();
   const [theme, setTheme] = useState<ThemeId>(loadInitialTheme);
   const [codePanelOpen, setCodePanelOpen] = useState<boolean>(true);
   const [activeModule, setActiveModule] = useState<LabModule>('linked-list');
@@ -136,7 +160,26 @@ export function App() {
   const [sortAlg, setSortAlg] = useState<SortingAlgorithm>('quick');
   const [sortValues, setSortValues] = useState<number[]>(() => [...SORTING_PRESETS[0].values]);
 
-  // --- Shared 408 "先猜后看" Quiz Mode (Binary Tree, AVL, Graph) ---
+  // --- Module 8: B-Tree (3-Order / 5-Order) ---
+  const [bTreeOrder, setBTreeOrder] = useState<BTreeOrder>(3);
+  const [bTreeMode, setBTreeMode] = useState<BTreeOperationMode>('build');
+  const [bTreeSequence, setBTreeSequence] = useState<number[]>(() => [...BTREE_PRESETS[0].sequence]);
+  const [bTreeBaseSeq, setBTreeBaseSeq] = useState<number[]>(() => [...BTREE_PRESETS[0].sequence]);
+  const [bTreeTargetKey, setBTreeTargetKey] = useState<number>(15);
+  const [activeBTreePreset, setActiveBTreePreset] = useState<string | null>(BTREE_PRESETS[0].id);
+  const [bTreeRunCounter, setBTreeRunCounter] = useState<number>(0);
+
+  // --- Module 9: Hash Table (Linear Probing / Chaining + ASL) ---
+  const [hashMode, setHashMode] = useState<HashCollisionMode>('linear-probing');
+  const [hashAction, setHashAction] = useState<HashTableAction>('build');
+  const [hashM, setHashM] = useState<number>(HASH_TABLE_PRESETS[0].tableSize);
+  const [hashP, setHashP] = useState<number>(HASH_TABLE_PRESETS[0].divisor);
+  const [hashKeys, setHashKeys] = useState<number[]>(() => [...HASH_TABLE_PRESETS[0].keys]);
+  const [hashSearchKey, setHashSearchKey] = useState<number>(HASH_TABLE_PRESETS[0].defaultSearchKey);
+  const [activeHashPreset, setActiveHashPreset] = useState<string | null>(HASH_TABLE_PRESETS[0].id);
+  const [hashRunCounter, setHashRunCounter] = useState<number>(0);
+
+  // --- Shared 408 "先猜后看" Quiz Mode (Binary Tree, AVL, Graph, B-Tree) ---
   const [quizMode, setQuizMode] = useState<boolean>(true);
   const [answeredQuizzes, setAnsweredQuizzes] = useState<Record<string, string>>({});
   const [dismissedQuizzes, setDismissedQuizzes] = useState<Record<string, boolean>>({});
@@ -160,7 +203,7 @@ export function App() {
     }
   }, [theme]);
 
-  // Master SnapshotEngine & C Template switch across all 7 modules
+  // Master SnapshotEngine & C Template switch across ALL 9 modules
   const { engine, template, structLabel, structLines } = useMemo(() => {
     switch (activeModule) {
       case 'linked-list': {
@@ -263,6 +306,38 @@ export function App() {
           structLines: SORT_ARRAY_STRUCT_DEFINITION,
         };
       }
+
+      case 'b-tree': {
+        const frames = generateBTreeSnapshots({
+          order: bTreeOrder,
+          mode: bTreeMode,
+          sequence: bTreeMode === 'build' ? bTreeSequence : bTreeBaseSeq,
+          targetKey: bTreeTargetKey,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getBTreeTemplate(bTreeOrder),
+          structLabel: 'BTNode 定义',
+          structLines: getBTreeStructDefinition(bTreeOrder),
+        };
+      }
+
+      case 'hash-table': {
+        const frames = generateHashTableSnapshots({
+          mode: hashMode,
+          action: hashAction,
+          tableSize: hashM,
+          divisor: hashP,
+          keys: hashKeys,
+          searchKey: hashSearchKey,
+        });
+        return {
+          engine: new SnapshotEngine(frames),
+          template: getHashTemplate(hashMode, hashAction),
+          structLabel: hashMode === 'chaining' ? 'HNode 定义' : '散列表定义',
+          structLines: getHashStructDefinition(hashMode),
+        };
+      }
     }
   }, [
     activeModule,
@@ -291,6 +366,19 @@ export function App() {
     graphStartId,
     sortAlg,
     sortValues,
+    bTreeOrder,
+    bTreeMode,
+    bTreeSequence,
+    bTreeBaseSeq,
+    bTreeTargetKey,
+    bTreeRunCounter,
+    hashMode,
+    hashAction,
+    hashM,
+    hashP,
+    hashKeys,
+    hashSearchKey,
+    hashRunCounter,
   ]);
 
   useEffect(() => {
@@ -330,11 +418,12 @@ export function App() {
   const safeIndex = Math.min(frameIndex, totalFrames - 1);
   const currentSnapshot = engine.getAt(safeIndex) ?? engine.getCurrent();
 
-  // Quiz Checkpoint controller (active for Binary Tree, AVL Tree, Graph)
+  // Quiz Checkpoint controller (active for Binary Tree, AVL Tree, Graph, B-Tree)
   const moduleSupportsQuiz =
     activeModule === 'binary-tree' ||
     activeModule === 'avl-tree' ||
-    activeModule === 'graph';
+    activeModule === 'graph' ||
+    activeModule === 'b-tree';
   const currentQuiz = moduleSupportsQuiz ? currentSnapshot.quiz : undefined;
   const activeQuizSelected = currentQuiz ? (answeredQuizzes[currentQuiz.id] ?? null) : null;
   const isQuizDismissed = currentQuiz ? Boolean(dismissedQuizzes[currentQuiz.id]) : false;
@@ -451,7 +540,7 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [isPlaying, isWaitingForQuizAnswer, speed, engine]);
 
-  // Unified desktop keyboard shortcuts across ALL 7 modules
+  // Unified desktop keyboard shortcuts across ALL 9 modules
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -482,7 +571,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleTogglePlay, handleStepForward, handleStepBack, handleReset]);
 
-  // Module-specific handlers
+  // --- AVL handlers ---
   const handleSelectAvlPreset = useCallback((preset: AvlPreset) => {
     setActiveAvlPreset(preset.id);
     setAvlMode('build');
@@ -520,6 +609,70 @@ export function App() {
     setAvlRunCounter((c) => c + 1);
     autoPlayNextEngineRef.current = true;
   }, [avlSequence, avlTargetValue]);
+
+  // --- B-Tree handlers ---
+  const handleChangeBTreeOrder = useCallback((ord: BTreeOrder) => {
+    setBTreeOrder(ord);
+    setBTreeMode('build');
+    const matching = BTREE_PRESETS.find((p) => p.order === ord);
+    if (matching) {
+      setActiveBTreePreset(matching.id);
+      setBTreeSequence([...matching.sequence]);
+      setBTreeBaseSeq([...matching.sequence]);
+    }
+  }, []);
+
+  const handleSelectBTreePreset = useCallback((preset: BTreePreset) => {
+    setBTreeOrder(preset.order);
+    setActiveBTreePreset(preset.id);
+    setBTreeMode('build');
+    setBTreeSequence([...preset.sequence]);
+    setBTreeBaseSeq([...preset.sequence]);
+    setBTreeRunCounter((c) => c + 1);
+    autoPlayNextEngineRef.current = true;
+  }, []);
+
+  const handleChangeBTreeSequence = useCallback((values: number[]) => {
+    setActiveBTreePreset(null);
+    setBTreeMode('build');
+    setBTreeSequence(values);
+    setBTreeBaseSeq(values);
+  }, []);
+
+  const handleBTreeInsertSingle = useCallback(() => {
+    setActiveBTreePreset(null);
+    const curSeq = [...bTreeSequence];
+    setBTreeBaseSeq(curSeq);
+    if (!curSeq.includes(bTreeTargetKey)) {
+      setBTreeSequence([...curSeq, bTreeTargetKey]);
+    }
+    setBTreeMode('insert');
+    setBTreeRunCounter((c) => c + 1);
+    autoPlayNextEngineRef.current = true;
+  }, [bTreeSequence, bTreeTargetKey]);
+
+  // --- Hash Table handlers ---
+  const handleSelectHashPreset = useCallback((preset: HashTablePreset) => {
+    setActiveHashPreset(preset.id);
+    setHashAction('build');
+    setHashM(preset.tableSize);
+    setHashP(preset.divisor);
+    setHashKeys([...preset.keys]);
+    setHashSearchKey(preset.defaultSearchKey);
+    setHashRunCounter((c) => c + 1);
+  }, []);
+
+  const handleHashRunBuild = useCallback(() => {
+    setHashAction('build');
+    setHashRunCounter((c) => c + 1);
+    autoPlayNextEngineRef.current = true;
+  }, []);
+
+  const handleHashRunSearch = useCallback(() => {
+    setHashAction('search');
+    setHashRunCounter((c) => c + 1);
+    autoPlayNextEngineRef.current = true;
+  }, []);
 
   const handleSelectExprPreset = useCallback((preset: StackExprPreset) => {
     setExprText(preset.expression);
@@ -563,7 +716,7 @@ export function App() {
       className="flex h-full w-full flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
-      {/* 7-Module Global Navigation Bar */}
+      {/* 9-Module Global Navigation Bar + PWA Offline Indicator */}
       <HeaderBar
         activeModule={activeModule}
         onSelectModule={setActiveModule}
@@ -571,6 +724,8 @@ export function App() {
         onToggleTheme={handleToggleTheme}
         codePanelOpen={codePanelOpen}
         onToggleCodePanel={() => setCodePanelOpen((v) => !v)}
+        offlineReady={offlineReady}
+        isOffline={isOffline}
       />
 
       {/* Module-Specific Control Strips */}
@@ -672,6 +827,55 @@ export function App() {
         />
       )}
 
+      {activeModule === 'b-tree' && (
+        <BTreeControls
+          order={bTreeOrder}
+          sequence={bTreeSequence}
+          targetKey={bTreeTargetKey}
+          quizMode={quizMode}
+          activePresetId={activeBTreePreset}
+          onChangeOrder={handleChangeBTreeOrder}
+          onSelectPreset={handleSelectBTreePreset}
+          onChangeSequence={handleChangeBTreeSequence}
+          onChangeTargetKey={setBTreeTargetKey}
+          onInsertSingle={handleBTreeInsertSingle}
+          onToggleQuizMode={setQuizMode}
+          onRunFromStart={handleRunFromStart}
+        />
+      )}
+
+      {activeModule === 'hash-table' && (
+        <HashTableControls
+          mode={hashMode}
+          tableSize={hashM}
+          divisor={hashP}
+          keys={hashKeys}
+          searchKey={hashSearchKey}
+          activePresetId={activeHashPreset}
+          onChangeMode={(m) => {
+            setHashMode(m);
+            setHashAction('build');
+          }}
+          onChangeTableSize={(m) => {
+            setActiveHashPreset(null);
+            setHashM(m);
+          }}
+          onChangeDivisor={(p) => {
+            setActiveHashPreset(null);
+            setHashP(p);
+          }}
+          onChangeKeys={(ks) => {
+            setActiveHashPreset(null);
+            setHashKeys(ks);
+            setHashAction('build');
+          }}
+          onChangeSearchKey={setHashSearchKey}
+          onSelectPreset={handleSelectHashPreset}
+          onRunBuild={handleHashRunBuild}
+          onRunSearch={handleHashRunSearch}
+        />
+      )}
+
       {/* Main Split Laboratory Workspace */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Collapsible Left C Code & Variable Watch Panel */}
@@ -747,6 +951,19 @@ export function App() {
           )}
 
           {activeModule === 'sorting' && <SortingCanvas snapshot={currentSnapshot} />}
+
+          {activeModule === 'b-tree' && (
+            <BTreeCanvas
+              snapshot={currentSnapshot}
+              quizMode={quizMode}
+              activeQuizSelected={activeQuizSelected}
+              showQuizCard={showQuizCard}
+              onSelectQuizOption={handleSelectQuizOption}
+              onContinueAfterQuiz={handleContinueAfterQuiz}
+            />
+          )}
+
+          {activeModule === 'hash-table' && <HashTableCanvas snapshot={currentSnapshot} />}
 
           <TimelineBar
             currentIndex={safeIndex}

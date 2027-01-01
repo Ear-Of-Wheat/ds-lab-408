@@ -5,7 +5,9 @@ export type DataStructureType =
   | 'stack-expr'
   | 'kmp'
   | 'graph'
-  | 'sorting';
+  | 'sorting'
+  | 'b-tree'
+  | 'hash-table';
 
 export type NodeVisualStatus =
   | 'normal'
@@ -106,7 +108,11 @@ export interface UnbalancedSubtreeHighlight {
 
 export interface SnapshotQuiz {
   readonly id: string;
-  readonly kind: 'avl-rotation' | 'bt-next-output' | 'graph-next-vertex';
+  readonly kind:
+    | 'avl-rotation'
+    | 'bt-next-output'
+    | 'graph-next-vertex'
+    | 'btree-split-promote';
   readonly prompt: string;
   readonly options: readonly string[];
   readonly correctAnswer: string;
@@ -242,6 +248,96 @@ export interface StackExprSnapshotState {
   readonly finalResult?: string;
 }
 
+/* ========================= Stage 5 Domain States ========================= */
+
+export type BTreeOrder = 3 | 5;
+
+export interface BTreeNodeSnapshot {
+  readonly id: string;
+  readonly address: string;
+  readonly keys: readonly number[];
+  readonly childIds: readonly string[];
+  readonly parentId: string | null;
+  readonly isLeaf: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly status: 'normal' | 'visiting' | 'active' | 'overflow' | 'new' | 'completed';
+  /** 0-based index of key currently highlighted inside this node (e.g. newly inserted or split middle key) */
+  readonly highlightKeyIndex?: number;
+  /** 0-based index of middle key about to promote during overflow split */
+  readonly promoteKeyIndex?: number;
+}
+
+export interface BTreeSnapshotState {
+  readonly order: BTreeOrder;
+  readonly rootId: string | null;
+  readonly nodes: readonly BTreeNodeSnapshot[];
+  readonly height: number;
+  readonly totalKeys: number;
+  readonly splitCount: number;
+  readonly activeKey?: number;
+  readonly promotingKey?: number;
+}
+
+export type HashCollisionMode = 'linear-probing' | 'chaining';
+
+export interface HashChainNode {
+  readonly id: string;
+  readonly address: string;
+  readonly key: number;
+  readonly status: 'normal' | 'active' | 'new' | 'found' | 'visiting';
+}
+
+export interface HashSlotSnapshot {
+  readonly index: number;
+  /** Value for linear probing (null if empty) */
+  readonly value: number | null;
+  readonly status: 'empty' | 'occupied' | 'probing' | 'collision' | 'inserted' | 'found' | 'not-found';
+  /** Linked chain nodes for chaining mode */
+  readonly chain: readonly HashChainNode[];
+}
+
+export interface AslSuccessTerm {
+  readonly key: number;
+  readonly homeAddr: number;
+  readonly probes: number;
+  readonly pathIndices: readonly number[];
+}
+
+export interface AslFailTerm {
+  readonly addr: number;
+  readonly probes: number;
+  readonly pathIndices: readonly number[];
+}
+
+export interface HashAslBreakdown {
+  readonly successTerms: readonly AslSuccessTerm[];
+  readonly successNumerator: number;
+  readonly successDenominator: number;
+  readonly successValue: number;
+  readonly failTerms: readonly AslFailTerm[];
+  readonly failNumerator: number;
+  readonly failDenominator: number; // Strictly p!
+  readonly failValue: number;
+  readonly loadFactor: number;
+}
+
+export interface HashTableSnapshotState {
+  readonly mode: HashCollisionMode;
+  readonly action: 'build' | 'search';
+  readonly tableSize: number; // m
+  readonly divisor: number; // p (H(key) = key % p)
+  readonly slots: readonly HashSlotSnapshot[];
+  readonly currentKey?: number;
+  readonly homeAddr?: number;
+  readonly probePath: readonly number[];
+  readonly searchResult?: 'found' | 'not-found';
+  readonly searchComparisons?: number;
+  readonly asl: Readonly<HashAslBreakdown>;
+}
+
 export interface Snapshot {
   readonly index: number;
   readonly structureType: DataStructureType;
@@ -267,6 +363,9 @@ export interface Snapshot {
   readonly kmpState?: Readonly<KmpSnapshotState>;
   readonly sortingState?: Readonly<SortingSnapshotState>;
   readonly stackExprState?: Readonly<StackExprSnapshotState>;
+  /** Stage 5 domain-specific immutable states */
+  readonly bTreeState?: Readonly<BTreeSnapshotState>;
+  readonly hashTableState?: Readonly<HashTableSnapshotState>;
 }
 
 export type SnapshotInput = Omit<Snapshot, 'index'>;

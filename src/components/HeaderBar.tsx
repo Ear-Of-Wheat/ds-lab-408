@@ -1,8 +1,11 @@
+import { useEffect, useRef } from 'react';
 import {
   BarChart3,
+  CheckCircle2,
   Compass,
   Cpu,
   GitBranch,
+  Hash,
   Layers,
   Link2,
   Moon,
@@ -11,6 +14,8 @@ import {
   PanelLeftOpen,
   Scale,
   SearchCode,
+  Split,
+  WifiOff,
 } from 'lucide-react';
 import { THEMES, type ThemeId } from '../themes/themes';
 
@@ -21,7 +26,9 @@ export type LabModule =
   | 'stack-expr'
   | 'kmp'
   | 'graph'
-  | 'sorting';
+  | 'sorting'
+  | 'b-tree'
+  | 'hash-table';
 
 interface HeaderBarProps {
   activeModule: LabModule;
@@ -30,6 +37,8 @@ interface HeaderBarProps {
   onToggleTheme: () => void;
   codePanelOpen: boolean;
   onToggleCodePanel: () => void;
+  offlineReady: boolean;
+  isOffline: boolean;
 }
 
 const MODULES: readonly {
@@ -44,6 +53,8 @@ const MODULES: readonly {
   { id: 'kmp', label: 'KMP 匹配', icon: SearchCode },
   { id: 'graph', label: '图论算法', icon: Network },
   { id: 'sorting', label: '经典排序', icon: BarChart3 },
+  { id: 'b-tree', label: 'B 树', icon: Split },
+  { id: 'hash-table', label: '哈希表', icon: Hash },
 ];
 
 export function HeaderBar({
@@ -53,8 +64,22 @@ export function HeaderBar({
   onToggleTheme,
   codePanelOpen,
   onToggleCodePanel,
+  offlineReady,
+  isOffline,
 }: HeaderBarProps) {
   const nextThemeMeta = THEMES[theme === 'dark-lab' ? 'warm-blueprint' : 'dark-lab'];
+  const activeTabRef = useRef<HTMLButtonElement | null>(null);
+
+  // Smoothly auto-center active module button inside scrollable nav rail
+  useEffect(() => {
+    if (activeTabRef.current && typeof activeTabRef.current.scrollIntoView === 'function') {
+      activeTabRef.current.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+  }, [activeModule]);
 
   return (
     <header
@@ -100,10 +125,10 @@ export function HeaderBar({
           </div>
         </div>
 
-        {/* Center: Smoothly Scrollable 7-Module Global Navigation Rail (all >= 44px touch targets) */}
+        {/* Center: Smooth Horizontally Scrollable 9-Module Global Navigation Rail */}
         <nav
-          aria-label="408 数据结构七大核心模块导航"
-          className="flex min-w-0 flex-1 items-center justify-start gap-1 overflow-x-auto rounded-xl border p-1 lg:flex-initial lg:justify-center"
+          aria-label="408 数据结构九大核心模块全大纲导航"
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scroll-smooth rounded-xl border p-1"
           style={{
             backgroundColor: 'var(--bg-input)',
             borderColor: 'var(--border-subtle)',
@@ -115,6 +140,7 @@ export function HeaderBar({
             return (
               <button
                 key={mod.id}
+                ref={active ? activeTabRef : null}
                 id={`nav-module-${mod.id}`}
                 type="button"
                 onClick={() => onSelectModule(mod.id)}
@@ -132,27 +158,49 @@ export function HeaderBar({
           })}
         </nav>
 
-        {/* Right: Dual Theme Switcher */}
-        <button
-          id="btn-toggle-theme"
-          type="button"
-          onClick={onToggleTheme}
-          title={`切换至「${nextThemeMeta.name}」`}
-          aria-label={`切换主题，当前：${THEMES[theme].name}`}
-          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors cursor-pointer xl:px-3"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          {theme === 'dark-lab' ? (
-            <Moon size={16} style={{ color: 'var(--accent-pointer)' }} />
-          ) : (
-            <Compass size={16} style={{ color: 'var(--accent-pointer)' }} />
+        {/* Right: Minimal PWA Offline Status Pill + Dual Theme Switcher */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {(offlineReady || isOffline) && (
+            <span
+              id="pwa-offline-indicator"
+              title={isOffline ? '当前已断网，PWA 离线缓存运行中' : 'PWA 离线资源已缓存，支持断网刷题'}
+              className="hidden items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold lg:inline-flex"
+              style={{
+                backgroundColor: isOffline
+                  ? 'var(--accent-code-line-bg)'
+                  : 'var(--accent-completed-bg)',
+                borderColor: isOffline
+                  ? 'var(--accent-code-line-border)'
+                  : 'var(--accent-completed-border)',
+                color: isOffline ? 'var(--accent-code-line)' : 'var(--accent-completed)',
+              }}
+            >
+              {isOffline ? <WifiOff size={12} /> : <CheckCircle2 size={12} />}
+              <span>{isOffline ? '离线中' : '可离线'}</span>
+            </span>
           )}
-          <span className="hidden xl:inline">{THEMES[theme].shortName}</span>
-        </button>
+
+          <button
+            id="btn-toggle-theme"
+            type="button"
+            onClick={onToggleTheme}
+            title={`切换至「${nextThemeMeta.name}」`}
+            aria-label={`切换主题，当前：${THEMES[theme].name}`}
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors cursor-pointer xl:px-3"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            {theme === 'dark-lab' ? (
+              <Moon size={16} style={{ color: 'var(--accent-pointer)' }} />
+            ) : (
+              <Compass size={16} style={{ color: 'var(--accent-pointer)' }} />
+            )}
+            <span className="hidden 2xl:inline">{THEMES[theme].shortName}</span>
+          </button>
+        </div>
       </div>
     </header>
   );

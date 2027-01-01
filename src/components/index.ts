@@ -1,9 +1,13 @@
 export { AvlTreeControls } from './AvlTreeControls';
 export { BinaryTreeControls } from './BinaryTreeControls';
+export { BTreeCanvas } from './BTreeCanvas';
+export { BTreeControls } from './BTreeControls';
 export { CodePanel } from './CodePanel';
 export { ControlStrip, parseNumberArray } from './ControlStrip';
 export { GraphCanvas } from './GraphCanvas';
 export { GraphControls } from './GraphControls';
+export { HashTableCanvas } from './HashTableCanvas';
+export { HashTableControls } from './HashTableControls';
 export { HeaderBar } from './HeaderBar';
 export type { LabModule } from './HeaderBar';
 export { KmpCanvas } from './KmpCanvas';
