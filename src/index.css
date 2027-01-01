@@ -1,0 +1,115 @@
+@import 'tailwindcss';
+@import './themes/tokens.css';
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+  }
+
+  code,
+  pre,
+  .font-mono-code {
+    font-family: var(--font-mono);
+    font-variant-ligatures: contextual;
+  }
+}
+
+/* Canvas subtle texture (Dot Grid for Theme A, Coordinate Graph Paper for Theme B) */
+.canvas-textured-bg {
+  background-color: var(--bg-canvas);
+  background-image: var(--canvas-bg-image);
+  background-size: var(--canvas-bg-size);
+}
+
+/* Glass floating surface */
+.floating-glass {
+  background-color: var(--bg-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-floating);
+}
+
+/* Custom slim scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Custom accessible range slider for timeline */
+input[type='range'].lab-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].lab-scrubber::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--border-subtle);
+}
+
+input[type='range'].lab-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  width: 18px;
+  border-radius: 9999px;
+  background: var(--accent-pointer);
+  border: 2px solid var(--bg-panel);
+  margin-top: -6px;
+  box-shadow: 0 0 0 3px var(--accent-pointer-soft);
+  transition: transform 0.15s ease;
+}
+
+input[type='range'].lab-scrubber::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type='range'].lab-scrubber::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--border-subtle);
+}
+
+input[type='range'].lab-scrubber::-moz-range-thumb {
+  height: 18px;
+  width: 18px;
+  border-radius: 9999px;
+  background: var(--accent-pointer);
+  border: 2px solid var(--bg-panel);
+  box-shadow: 0 0 0 3px var(--accent-pointer-soft);
+}
