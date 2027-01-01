@@ -1,6 +1,12 @@
+export { AvlTreeControls } from './AvlTreeControls';
+export { BinaryTreeControls } from './BinaryTreeControls';
 export { CodePanel } from './CodePanel';
 export { ControlStrip, parseNumberArray } from './ControlStrip';
 export { HeaderBar } from './HeaderBar';
+export type { LabModule } from './HeaderBar';
 export { LinkedListCanvas } from './LinkedListCanvas';
 export { NodeInspectorPopover } from './NodeInspectorPopover';
+export { QuizCheckpointCard } from './QuizCheckpointCard';
 export { TimelineBar } from './TimelineBar';
+export { TreeCanvas } from './TreeCanvas';
+export { TreeNodeInspectorPopover } from './TreeNodeInspectorPopover';

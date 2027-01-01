@@ -7,6 +7,8 @@ import {
 
 interface CodePanelProps {
   template: CodeTemplate;
+  structLabel?: string;
+  structLines?: readonly string[];
   activeLine: number;
   variables: Readonly<Record<string, string>>;
   activePointers: ReadonlySet<string>;
@@ -33,6 +35,10 @@ const C_TYPES = new Set([
   'void',
   'LinkList',
   'LNode',
+  'BiTree',
+  'BiTNode',
+  'AVLTree',
+  'AVLNode',
   'ElemType',
   'NULL',
   'true',
@@ -94,6 +100,8 @@ function tokenizeCLine(line: string, pointerVarSet: ReadonlySet<string>): Token[
 
 export function CodePanel({
   template,
+  structLabel = 'LNode 定义',
+  structLines = C_STRUCT_DEFINITION,
   activeLine,
   variables,
   activePointers,
@@ -152,7 +160,7 @@ export function CodePanel({
           }}
         >
           {structOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          <span>LNode 定义</span>
+          <span>{structLabel}</span>
         </button>
       </div>
 
@@ -166,7 +174,7 @@ export function CodePanel({
             color: 'var(--text-secondary)',
           }}
         >
-          {C_STRUCT_DEFINITION.map((line, i) => (
+          {structLines.map((line, i) => (
             <div key={i} className="whitespace-pre">
               {line}
             </div>

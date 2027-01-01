@@ -46,6 +46,27 @@ export function freezeSnapshot(input: SnapshotInput, index: number): Snapshot {
     highlightedEdge: input.highlightedEdge
       ? Object.freeze({ ...input.highlightedEdge })
       : undefined,
+    auxStructure: input.auxStructure
+      ? Object.freeze({
+          ...input.auxStructure,
+          items: Object.freeze(input.auxStructure.items.map((item) => Object.freeze({ ...item }))),
+        })
+      : undefined,
+    outputSequence: input.outputSequence
+      ? Object.freeze([...input.outputSequence])
+      : undefined,
+    unbalancedSubtree: input.unbalancedSubtree
+      ? Object.freeze({
+          ...input.unbalancedSubtree,
+          nodeIds: Object.freeze([...input.unbalancedSubtree.nodeIds]),
+        })
+      : undefined,
+    quiz: input.quiz
+      ? Object.freeze({
+          ...input.quiz,
+          options: Object.freeze([...input.quiz.options]),
+        })
+      : undefined,
   };
   return Object.freeze(snapshot);
 }

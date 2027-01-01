@@ -17,6 +17,8 @@ const STATUS_LABELS: Record<SnapshotNode['status'], { label: string; colorVar: s
   completed: { label: '已完成 (Done)', colorVar: 'var(--accent-completed)' },
   deleting: { label: '待释放 / 异常状态', colorVar: 'var(--accent-danger)' },
   leaked: { label: '断链内存泄漏 (Memory Leak)', colorVar: 'var(--accent-danger)' },
+  unbalanced: { label: '失衡状态 (|BF| >= 2)', colorVar: 'var(--accent-danger)' },
+  rotating: { label: '旋转平衡中 (Rotating)', colorVar: 'var(--accent-pointer)' },
 };
 
 export function NodeInspectorPopover({

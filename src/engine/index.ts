@@ -3,10 +3,13 @@ export type { SnapshotListener } from './SnapshotEngine';
 export { AddressAllocator } from './addressAllocator';
 export type {
   AlertType,
+  AuxStructureItem,
+  AuxStructureState,
   BrokenEdge,
   ComplexityMetrics,
   DataStructureType,
   HighlightedEdge,
+  ImbalanceKind,
   NodeVisualStatus,
   PointerRole,
   PointerTag,
@@ -14,4 +17,6 @@ export type {
   SnapshotAlert,
   SnapshotInput,
   SnapshotNode,
+  SnapshotQuiz,
+  UnbalancedSubtreeHighlight,
 } from './types';

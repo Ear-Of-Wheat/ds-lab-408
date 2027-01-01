@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Play, Sparkles } from 'lucide-react';
-import type { LinkedListOperation } from '../algorithms/linkedList';
+import { AlertTriangle, CheckCircle2, Play } from 'lucide-react';
+import {
+  LINKED_LIST_OPERATIONS,
+  type LinkedListOperation,
+} from '../algorithms/linkedList';
 
 interface ControlStripProps {
   operation: LinkedListOperation;
+  onSelectOperation: (op: LinkedListOperation) => void;
   initialValues: number[];
   position: number;
   value: number;
@@ -47,6 +51,7 @@ export function parseNumberArray(raw: string): { values: number[]; error: string
 
 export function ControlStrip({
   operation,
+  onSelectOperation,
   initialValues,
   position,
   value,
@@ -80,22 +85,52 @@ export function ControlStrip({
 
   return (
     <section
-      aria-label="算法输入参数配置"
-      className="shrink-0 border-b px-3 py-2 lg:px-4"
+      aria-label="单链表操作与参数配置"
+      className="shrink-0 border-b px-3 py-1.5 lg:px-4"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',
       }}
     >
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Linked List Operation Switcher */}
+        <div
+          role="group"
+          aria-label="单链表算法操作选择"
+          className="flex items-center rounded-xl border p-0.5"
+          style={{
+            backgroundColor: 'var(--bg-input)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          {LINKED_LIST_OPERATIONS.map((item) => {
+            const active = item.id === operation;
+            return (
+              <button
+                key={item.id}
+                id={`tab-op-${item.id}`}
+                type="button"
+                onClick={() => onSelectOperation(item.id)}
+                className="min-h-[44px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: active ? 'var(--accent-pointer)' : 'transparent',
+                  color: active ? 'var(--text-on-accent)' : 'var(--text-secondary)',
+                }}
+              >
+                {item.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Initial Array Input */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <label
             htmlFor="input-initial-array"
-            className="text-xs font-medium whitespace-nowrap"
+            className="hidden text-xs font-medium whitespace-nowrap 2xl:inline"
             style={{ color: 'var(--text-secondary)' }}
           >
-            {isBuildOp ? '输入数组 arr[]' : '初始链表数据'}
+            {isBuildOp ? '数组 arr[]' : '初始链表'}
           </label>
           <div className="relative">
             <input
@@ -104,7 +139,7 @@ export function ControlStrip({
               value={arrayText}
               onChange={(e) => handleArrayChange(e.target.value)}
               placeholder="留空表示空表，如 10, 20, 30"
-              className="font-mono-code h-11 w-36 rounded-lg border px-2.5 text-xs outline-none transition-colors xl:w-48"
+              className="font-mono-code h-11 w-36 rounded-lg border px-2.5 text-xs outline-none transition-colors xl:w-44"
               style={{
                 backgroundColor: 'var(--bg-input)',
                 borderColor: inputError ? 'var(--accent-danger)' : 'var(--border-subtle)',
@@ -214,17 +249,9 @@ export function ControlStrip({
 
         {/* Right Quick Auto-Play Action */}
         <div className="ml-auto flex items-center gap-2">
-          {inputError ? (
+          {inputError && (
             <span className="text-xs font-medium" style={{ color: 'var(--accent-danger)' }}>
               {inputError}
-            </span>
-          ) : (
-            <span
-              className="hidden items-center gap-1 text-[11px] xl:flex"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              <Sparkles size={13} />
-              <span>参数实时生成快照</span>
             </span>
           )}
           <button
